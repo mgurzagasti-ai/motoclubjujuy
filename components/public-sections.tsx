@@ -7,12 +7,17 @@ import { ClubEvent, sortNewsNewestFirst } from "@/lib/site-data";
 import { hasText, imageUrl, publishedEvents, publishedNews, publishedPhotos } from "@/lib/public-content";
 import { hasSupabaseConfig, supabase } from "@/lib/supabase";
 import { useMotoclubContent } from "@/lib/use-motoclub-content";
+import { buildWhatsappHref, isWhatsappContact } from "@/lib/whatsapp";
 
 function buildSocialHref(label: string, value: string) {
   const trimmedValue = value.trim();
 
   if (!trimmedValue) {
     return null;
+  }
+
+  if (isWhatsappContact(label)) {
+    return buildWhatsappHref(trimmedValue);
   }
 
   if (/^(https?:\/\/|mailto:|tel:)/i.test(trimmedValue)) {
@@ -28,11 +33,6 @@ function buildSocialHref(label: string, value: string) {
 
   if (normalizedLabel.includes("facebook")) {
     return `https://www.facebook.com/${normalizedValue}`;
-  }
-
-  if (normalizedLabel.includes("whatsapp")) {
-    const phone = normalizedValue.replace(/\D/g, "");
-    return phone ? `https://wa.me/${phone}` : null;
   }
 
   if (normalizedLabel.includes("correo") || normalizedLabel.includes("email")) {
@@ -574,7 +574,10 @@ export function PublicSections() {
 
                 return (
                   <div className="social-item" key={`${item.label}-${index}`}>
-                    <strong>{item.label}</strong>
+                    <strong>
+                      {isWhatsappContact(item.label) ? <Image className="contact-whatsapp-icon" src="/assets/whatsapp-logo.svg" alt="" aria-hidden="true" width={24} height={24} /> : null}
+                      {item.label}
+                    </strong>
                     {socialHref ? (
                       <a className="social-link" href={socialHref} target="_blank" rel="noreferrer">
                         {item.value}
@@ -592,7 +595,10 @@ export function PublicSections() {
             <div className="contact-list">
               {contactItems.map((item, index) => (
                 <div className="contact-item" key={`${item.label}-${index}`}>
-                  <strong>{item.label}</strong>
+                  <strong>
+                    {isWhatsappContact(item.label) ? <Image className="contact-whatsapp-icon" src="/assets/whatsapp-logo.svg" alt="" aria-hidden="true" width={24} height={24} /> : null}
+                    {item.label}
+                  </strong>
                   {buildSocialHref(item.label, item.value) ? (
                     <a href={buildSocialHref(item.label, item.value) || undefined}>{item.value}</a>
                   ) : <span>{item.value}</span>}

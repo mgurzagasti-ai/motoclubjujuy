@@ -1027,6 +1027,12 @@ img[data-nimg] {
   gap: 0.8rem;
 }
 
+.contact-whatsapp-icon {
+  display: inline-block;
+  margin-right: 0.5rem;
+  vertical-align: middle;
+}
+
 .meta-item,
 .highlight-item,
 .contact-item,

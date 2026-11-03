@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { hasSupabaseConfig, supabase } from "@/lib/supabase";
 import { publishedEvents } from "@/lib/public-content";
 import { useMotoclubContent } from "@/lib/use-motoclub-content";
+import { buildWhatsappHref, isWhatsappContact } from "@/lib/whatsapp";
 
 const visitStorageKey = "motoclub_visit_count";
 const visitSessionKey = "motoclub_visit_session_counted";
@@ -15,6 +16,10 @@ function buildSocialHref(label: string, value: string) {
 
   if (!trimmedValue) {
     return null;
+  }
+
+  if (isWhatsappContact(label)) {
+    return buildWhatsappHref(trimmedValue);
   }
 
   if (/^(https?:\/\/|mailto:|tel:)/i.test(trimmedValue)) {
@@ -30,11 +35,6 @@ function buildSocialHref(label: string, value: string) {
 
   if (normalizedLabel.includes("facebook")) {
     return `https://www.facebook.com/${normalizedValue}`;
-  }
-
-  if (normalizedLabel.includes("whatsapp")) {
-    const phone = normalizedValue.replace(/\D/g, "");
-    return phone ? `https://wa.me/${phone}` : null;
   }
 
   if (normalizedLabel.includes("correo") || normalizedLabel.includes("email")) {
@@ -70,7 +70,7 @@ function getSocialIcon(label: string) {
     return "FB";
   }
 
-  if (normalizedLabel.includes("whatsapp")) {
+  if (isWhatsappContact(label)) {
     return "WA";
   }
 
@@ -102,7 +102,7 @@ function getSocialIconAsset(label: string) {
     };
   }
 
-  if (normalizedLabel.includes("whatsapp")) {
+  if (isWhatsappContact(label)) {
     return {
       src: "/assets/whatsapp-logo.svg",
       alt: "Logo de WhatsApp",
@@ -195,7 +195,16 @@ export function Footer() {
       }))
       .filter((item) => Boolean(item.href));
 
-    const hasWhatsapp = links.some((item) => item.label.toLowerCase().includes("whatsapp"));
+    const whatsappContacts = (siteSettings.contactItems ?? featuredEvent?.contactItems ?? [])
+      .filter((item) => isWhatsappContact(item.label));
+    for (const item of whatsappContacts) {
+      const href = buildWhatsappHref(item.value);
+      if (href && !links.some((link) => link.href === href)) {
+        links.push({ ...item, href, icon: getSocialIcon(item.label) });
+      }
+    }
+
+    const hasWhatsapp = links.some((item) => isWhatsappContact(item.label));
     const registrationHref = featuredEvent?.registrationHref?.trim() || "";
     const isWhatsappRegistration =
       /^https?:\/\/(wa\.me|api\.whatsapp\.com)\//i.test(registrationHref);
@@ -204,13 +213,13 @@ export function Footer() {
       links.push({
         label: "WhatsApp",
         value: registrationHref,
-        href: registrationHref,
+        href: buildWhatsappHref(registrationHref),
         icon: getSocialIcon("whatsapp"),
       });
     }
 
     return links;
-  }, [featuredEvent?.registrationHref, featuredEvent?.socialItems, siteSettings.socialItems]);
+  }, [featuredEvent?.registrationHref, featuredEvent?.socialItems, featuredEvent?.contactItems, siteSettings.socialItems, siteSettings.contactItems]);
   const contactTitle = siteSettings.footerContactTitle ?? "Seguinos y escribinos";
   const contactText = siteSettings.footerContactText ?? "Encontranos en redes y mantenete al tanto de las novedades del club.";
   const credit = siteSettings.footerCredit ?? "Martin Urzagasti";
