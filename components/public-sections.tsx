@@ -5,7 +5,7 @@ import Image from "next/image";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { ClubEvent, sortNewsNewestFirst } from "@/lib/site-data";
 import { hasText, imageUrl, publishedEvents, publishedNews, publishedPhotos } from "@/lib/public-content";
-import { hasSupabaseConfig, supabase } from "@/lib/supabase";
+import { hasDataConfig as hasSupabaseConfig, browserData as supabase } from "@/lib/browser-data";
 import { useMotoclubContent } from "@/lib/use-motoclub-content";
 import { buildWhatsappHref, isWhatsappContact } from "@/lib/whatsapp";
 

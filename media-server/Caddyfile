@@ -1,0 +1,54 @@
+# PREPARADO, NO INICIADO. Requiere habilitación futura de DNS y conectividad.
+media.motoclubjujuy.com.ar {
+    @reads {
+        method GET HEAD
+        path /health /media/* /videos/* /video-posters/*
+    }
+    handle @reads {
+        reverse_proxy 127.0.0.1:4310
+    }
+    @direct {
+        method PUT OPTIONS
+        path /v1/direct/*
+    }
+    handle @direct {
+        request_body {
+            max_size 536870912
+        }
+        reverse_proxy 127.0.0.1:4310
+    }
+    @photos {
+        method POST
+        path /v1/uploads
+    }
+    handle @photos {
+        request_body {
+            max_size 4194304
+        }
+        reverse_proxy 127.0.0.1:4310
+    }
+    @videoState {
+        method POST
+        path /v1/video-state/*
+    }
+    handle @videoState {
+        request_body {
+            max_size 16384
+        }
+        reverse_proxy 127.0.0.1:4310
+    }
+    # Preparado solamente: peticiones firmadas desde Next, sin acceso SQL público.
+    @data {
+        method POST
+        path /v1/data
+    }
+    handle @data {
+        request_body {
+            max_size 2097152
+        }
+        reverse_proxy 127.0.0.1:4310
+    }
+    handle {
+        respond "Not found" 404
+    }
+}

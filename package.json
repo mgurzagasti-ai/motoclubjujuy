@@ -6,12 +6,19 @@
     "dev": "node scripts/run-next.cjs dev -p 3005",
     "build": "next build",
     "start": "node scripts/run-next.cjs start -p 3005",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "media:setup": "node media-server/setup.mjs",
+    "media:configure-local": "node media-server/configure-local.mjs",
+    "media:server": "node --env-file=.env.media.local media-server/server.mjs",
+    "media:smoke": "node --env-file=.env.media.local media-server/smoke-local.mjs",
+    "test:media": "node --test tests/media-server.test.mjs tests/video-storage.test.mjs tests/photo-security.test.mjs tests/photo-route-concurrency.test.mjs tests/garage.test.mjs",
+    "media:migrate": "node --env-file-if-exists=.env.media.local scripts/migrate-cloudinary.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.105.4",
     "bootstrap": "^5.3.8",
     "next": "16.2.6",
+    "pg": "8.23.1",
     "react": "19.1.0",
     "react-dom": "19.1.0"
   },

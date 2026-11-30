@@ -11,3 +11,13 @@ coverage
 .env.local
 .env.*.local
 .vercel
+.media-migration/
+.media-runtime.json
+.media-local-check.json
+.media-test-fixtures/
+.postgres-local-validation.json
+# Local launchers and validation receipts (no credentials in the repository).
+.data-*-runtime.json
+.data-backend-validation.json
+data-*-local.log
+data-*-error.log

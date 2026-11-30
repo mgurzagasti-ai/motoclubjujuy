@@ -1,0 +1,10 @@
+export const MAX_IMAGE_BYTES: number;
+export const UUID_PATTERN: string;
+export const FILE_PATTERN: RegExp;
+export const KEY_PATTERN: RegExp;
+export function sha256(bytes: Uint8Array): string;
+export function assertSecret(secret: string): void;
+export function mediaBaseUrl(value: string, label: string): string;
+export function imageFormat(bytes: Uint8Array): { type: string; extension: string } | null;
+export function signUpload(secret: string, bytes: Uint8Array, type: string, metadata: Record<string, unknown>, options?: Record<string, unknown>): Record<string, string>;
+export function authenticateUpload(secret: string, headers: Record<string, string>, now?: number): unknown;

@@ -8,6 +8,7 @@ import * as React from "react";
 import * as jsxRuntime from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as siteData from "../lib/site-data.ts";
+import * as whatsapp from "../lib/whatsapp.ts";
 
 function loadModule(path, dependencies = {}, globals = {}) {
   const source = readFileSync(resolve(path), "utf8");
@@ -52,6 +53,10 @@ function createRoute() {
     },
     "@/lib/site-data": siteData,
     "@/lib/supabase-admin": { getSupabaseAdmin: () => ({}), validateAdminCredentials: () => true },
+    "@/lib/data-backend": { getDataAdmin: () => ({}) },
+    "@/lib/admin-section-save": loadModule("lib/admin-section-save.ts", {
+      "@/lib/public-content": loadModule("lib/public-content.ts"),
+    }),
     "@/lib/site-content-store": {
       readSiteContentState: async () => ({ ok: true, state: current }),
       writeSiteContentState: async (state) => {
@@ -166,7 +171,8 @@ test("event removal regression: ADMIN deletion and hiding stay absent on the pub
       "@/components/photo-carousel": { PhotoCarousel: () => null },
       "@/lib/site-data": siteData,
       "@/lib/public-content": publicContent,
-      "@/lib/supabase": { hasSupabaseConfig: () => true, supabase: {} },
+      "@/lib/browser-data": { hasDataConfig: () => true, browserData: {} },
+      "@/lib/whatsapp": whatsapp,
       "@/lib/use-motoclub-content": {
         useMotoclubContent: () => ({ content: reloaded, featuredEventId: event.id, siteSettings: {}, contentReady: true }),
       },
@@ -200,9 +206,9 @@ test("event removal regression: ADMIN deletion and hiding stay absent on the pub
     },
     "@/lib/site-data": siteData,
     "@/lib/public-content": publicContent,
-    "@/lib/supabase": {
-      hasSupabaseConfig: () => true,
-      supabase: { from: () => ({ select: () => ({ eq: () => ({
+    "@/lib/browser-data": {
+      hasDataConfig: () => true,
+      browserData: { from: () => ({ select: () => ({ eq: () => ({
         maybeSingle: async () => unavailable
           ? { data: null, error: { message: "Network unavailable" } }
           : { data: { ...otherContent, nav_items: otherContent.navItems, events: [event], updated_at: version }, error: null },

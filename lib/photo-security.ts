@@ -144,22 +144,23 @@ export function isCloudinaryImageUrlForPublicId(url: string, cloudName: string, 
 
 export function planPhotoDeletion(
   content: MotoclubContent,
-  settings: { heroImage?: string },
+  settings: { heroImage?: string; logoUrl?: string; aboutImageUrl?: string; lodgingImageUrl?: string },
   publicId: string,
-  cloudName: string
+  cloudName: string,
+  ownsUrl: (url: string) => boolean = (url) => isCloudinaryImageUrlForPublicId(url, cloudName, publicId)
 ): PhotoDeletionPlan {
   const matches = content.fotos.filter((photo) => photo.publicId === publicId);
   if (matches.length === 0) {
     return { ok: false, reason: "not-found" };
   }
 
-  if (matches.some((photo) => !isCloudinaryImageUrlForPublicId(photo.url, cloudName, publicId))) {
+  if (matches.some((photo) => !ownsUrl(photo.url))) {
     return { ok: false, reason: "not-owned" };
   }
 
   const urls = new Set(matches.map((photo) => photo.url).filter(Boolean));
   const usesUrl = (url: string | undefined) =>
-    Boolean(url && (urls.has(url) || isCloudinaryImageUrlForPublicId(url, cloudName, publicId)));
+    Boolean(url && (urls.has(url) || ownsUrl(url)));
   const embeddedUrls = content.quienes.match(/https?:\/\/[^\s"'<>)]*/gi) || [];
   const usedElsewhere =
     content.fotos.some((photo) => photo.publicId !== publicId && usesUrl(photo.url)) ||
@@ -170,7 +171,7 @@ export function planPhotoDeletion(
         event.dayItems.some((day) => usesUrl(day.imageUrl))
     ) ||
     content.novedades.some((item) => usesUrl(item.imageUrl) || usesUrl(item.coverImage)) ||
-    usesUrl(settings.heroImage) ||
+    Object.values(settings).some((url) => typeof url === "string" && usesUrl(url)) ||
     [...urls].some((url) => content.quienes.includes(url)) ||
     embeddedUrls.some((url) =>
       url.split(/,(?=https?:\/\/)/i).some((part) => usesUrl(part.replace(/[;,]+$/, "")))

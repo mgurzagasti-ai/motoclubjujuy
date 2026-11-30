@@ -8,6 +8,7 @@ import * as jsxRuntime from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import * as siteData from "../lib/site-data.ts";
+import * as whatsapp from "../lib/whatsapp.ts";
 
 function sourceModule(source, dependencies = {}, globals = {}) {
   const module = { exports: {} };
@@ -28,7 +29,7 @@ function sourceModule(source, dependencies = {}, globals = {}) {
 }
 const load = (file, dependencies) => sourceModule(readFileSync(resolve(file), "utf8"), dependencies);
 
-test("ADMIN deletes its last event, saves an empty list in Supabase and renders no default event", async () => {
+test("ADMIN deletes its last event, saves an empty list through the data backend and renders no default event", async () => {
   const publicContent = load("lib/public-content.ts");
   const sectionSave = load("lib/admin-section-save.ts", { "@/lib/public-content": publicContent });
   const versions = load("lib/site-content-version.ts");
@@ -67,7 +68,7 @@ test("ADMIN deletes its last event, saves an empty list in Supabase and renders 
     };
   } };
   const store = load("lib/site-content-store.ts", {
-    "@/lib/supabase-admin": { getSupabaseAdmin: () => admin },
+    "@/lib/data-backend": { getDataAdmin: () => admin },
     "@/lib/site-data": siteData, "@/lib/site-content-version": versions,
   });
   const route = load("app/api/site-content/route.ts", {
@@ -75,6 +76,7 @@ test("ADMIN deletes its last event, saves an empty list in Supabase and renders 
     "@/lib/api-auth": {}, "@/lib/motoclub-api": {}, "@/lib/site-data": siteData,
     "@/lib/admin-section-save": sectionSave, "@/lib/site-content-store": store,
     "@/lib/site-content-version": versions,
+    "@/lib/data-backend": { getDataAdmin: () => admin },
     "@/lib/supabase-admin": { getSupabaseAdmin: () => admin, validateAdminCredentials: () => true },
   });
   // Older ADMIN tabs can still submit a stale selection along with an empty list.
@@ -143,7 +145,8 @@ test("ADMIN deletes its last event, saves an empty list in Supabase and renders 
     "next/image": { default: ({ src, alt }) => React.createElement("img", { src, alt }) },
     "@/components/photo-carousel": { PhotoCarousel: () => null },
     "@/lib/site-data": siteData, "@/lib/public-content": publicContent,
-    "@/lib/supabase": { hasSupabaseConfig: () => true, supabase: {} },
+    "@/lib/browser-data": { hasDataConfig: () => true, browserData: {} },
+    "@/lib/whatsapp": whatsapp,
     "@/lib/use-motoclub-content": { useMotoclubContent: () => ({
       content: reloaded.content, siteSettings: reloaded.settings,
       featuredEventId: reloaded.settings.featuredEventId, contentReady: true,

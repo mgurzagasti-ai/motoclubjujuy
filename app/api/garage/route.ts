@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { supabase } from "@/lib/supabase";
+import { getDataPublic } from "@/lib/data-backend";
 
 export async function GET(request: Request) {
+  const supabase = getDataPublic();
   if (!supabase) return NextResponse.json({ error: "Supabase no está configurado." }, { status: 503 });
   const params = new URL(request.url).searchParams;
   const category = params.get("category")?.trim() || "";

@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import { readFile, writeFile } from "node:fs/promises";
+import { sha256 } from "./protocol.mjs";
+
+const base = "http://127.0.0.1:3005";
+const username = process.env.ADMIN_USERNAME, password = process.env.ADMIN_PASSWORD;
+if (!username || !password) throw new Error("Cargar la configuración ADMIN local sin imprimirla.");
+const headers = { Authorization: `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}` };
+const wrong = { Authorization: `Basic ${Buffer.from(`${username}:invalid-test-password`).toString("base64")}` };
+const sampleId = "11111111-1111-4111-8111-111111111111";
+for (const page of ["/admin", "/videos"]) assert.equal((await fetch(base + page)).status, 200);
+assert.equal((await fetch(`${base}/api/admin/videos`)).status, 401);
+assert.equal((await fetch(`${base}/api/admin/videos`, { headers: wrong })).status, 401);
+assert.equal((await fetch(`${base}/api/admin/videos`, { headers: { Authorization: "Bearer member-test" } })).status, 401);
+for (const method of ["PATCH", "DELETE"]) assert.equal((await fetch(`${base}/api/admin/videos/${sampleId}`, { method, headers: { "Content-Type": "application/json" }, body: "{}" })).status, 401);
+assert.equal((await fetch(`${base}/api/admin/videos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).status, 401);
+assert.equal((await fetch(`${base}/api/garage/upload`, { method: "POST" })).status, 401);
+const catalog = await fetch(`${base}/api/admin/videos`, { headers });
+assert.ok([200, 503].includes(catalog.status));
+const login = await fetch(`${base}/api/admin/session`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password }) });
+assert.equal(login.status, 200);
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aRZ0AAAAASUVORK5CYII=", "base64");
+const form = new FormData(); form.set("file", new File([png], "local-admin-check.png", { type: "image/png" })); form.set("title", "Prueba ADMIN local");
+assert.equal((await fetch(`${base}/api/photos`, { method: "POST", body: form })).status, 401);
+const sent = await fetch(`${base}/api/photos`, { method: "POST", headers, body: form });
+assert.equal(sent.status, 200);
+const { photo } = await sent.json();
+const recovered = await fetch(photo.url); assert.equal(recovered.status, 200);
+assert.equal(sha256(Buffer.from(await recovered.arrayBuffer())), sha256(png));
+let report = {}; try { report = JSON.parse((await readFile(".media-local-check.json", "utf8")).replace(/^\uFEFF/, "")); } catch { /* First local check. */ }
+report.next = { checkedAt: new Date().toISOString(), pages: ["/admin", "/videos"], adminLogin: true, anonymousAndMemberVideoMutationsRejected: true, unauthorizedGarageRejected: true, authenticatedPhotoUploadedAndRecovered: true, catalogStatus: catalog.status, supabaseWrites: false };
+await writeFile(".media-local-check.json", JSON.stringify(report, null, 2));
+console.log(`Next local correcto: ADMIN válido aceptado; visitantes, contraseña incorrecta y token de socio rechazados; foto ADMIN recuperada sin alteración. Catálogo de videos: HTTP ${catalog.status}. No se escribieron datos en Supabase.`);

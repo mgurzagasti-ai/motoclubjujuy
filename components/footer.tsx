@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
-import { hasSupabaseConfig, supabase } from "@/lib/supabase";
+import { hasDataConfig as hasSupabaseConfig, browserData as supabase } from "@/lib/browser-data";
 import { publishedEvents } from "@/lib/public-content";
 import { useMotoclubContent } from "@/lib/use-motoclub-content";
 import { buildWhatsappHref, isWhatsappContact } from "@/lib/whatsapp";
@@ -242,7 +242,7 @@ export function Footer() {
             <span className="footer-counter-label">Visitas registradas</span>
             <strong>{visitCount}</strong>
             <p className="footer-helper">
-              Fuente actual: {counterSource === "supabase" ? "Supabase global" : "Contador local"}
+              Fuente actual: {counterSource === "supabase" ? "Contador del sitio" : "Contador local"}
             </p>
           </div>
         </div>

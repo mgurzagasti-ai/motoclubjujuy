@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { defaultContent, MotoclubContent, normalizeContent, storageKey } from "@/lib/site-data";
 import { publishedEvents } from "@/lib/public-content";
-import { hasSupabaseConfig, supabase } from "@/lib/supabase";
+import { hasDataConfig as hasSupabaseConfig, browserData as supabase } from "@/lib/browser-data";
 import type { SiteSettings } from "@/lib/site-settings";
 
 function getBrowserStorage(): Storage | null {
@@ -67,24 +67,23 @@ export function useMotoclubContent() {
   const [contentReady, setContentReady] = useState(!hasSupabaseConfig());
   const [featuredEventId, setFeaturedEventId] = useState(defaultContent.events[0]?.id ?? "");
   const [siteSettings, setSiteSettings] = useState<SiteSettings>({});
-  const [cloudinaryEnabled, setCloudinaryEnabled] = useState(false);
-  const cloudinaryEnabledRef = useRef(false);
+  const mediaUploadsEnabled = true; // New files always use the media API, including when it is offline.
   const contentVersionRef = useRef<string | null | undefined>(undefined);
   const refreshSequenceRef = useRef(0);
-  const [contentSource, setContentSource] = useState<"local" | "supabase">("local");
+  const [contentSource, setContentSource] = useState<"local" | "server">("local");
 
-  const refreshSupabaseContent = async () => {
+  const refreshSupabaseContent = async (options?: { headers: Record<string, string> }) => {
     const requestId = ++refreshSequenceRef.current;
     if (!hasSupabaseConfig() || !supabase) {
       return null;
     }
 
     try {
-      let { data, error } = await supabase
-        .from("site_content")
-        .select("nav_items, quienes, fotos, events, novedades, settings, updated_at")
-        .eq("slug", "main")
-        .maybeSingle();
+      let { data, error } = options
+        ? await fetch("/api/admin/content", { headers: options.headers, cache: "no-store" }).then((response) => response.json())
+        : await supabase.from("site_content")
+          .select("nav_items, quienes, fotos, events, novedades, settings, updated_at")
+          .eq("slug", "main").maybeSingle();
 
       if (
         error &&
@@ -133,7 +132,7 @@ export function useMotoclubContent() {
       contentVersionRef.current = updatedAt;
       setContent(nextContent);
       setFeaturedEventId(nextFeaturedEventId);
-      setContentSource("supabase");
+      setContentSource("server");
       setContentReady(true);
       return { content: nextContent, updatedAt, featuredEventId: nextFeaturedEventId, settings: settings || {} };
     } catch {
@@ -166,20 +165,7 @@ export function useMotoclubContent() {
         photos?: MotoclubContent["fotos"];
       };
 
-      const enabled = Boolean(payload.enabled);
-      cloudinaryEnabledRef.current = enabled;
-      setCloudinaryEnabled(enabled);
-
       if (!hasSupabaseConfig() || !supabase) {
-        if (!enabled) {
-          const localContent = readStoredContent();
-          setContent((current) => ({
-            ...current,
-            fotos: localContent.fotos,
-          }));
-          return;
-        }
-
         const localPhotos = readStoredPhotos();
         setContent((current) => ({
           ...current,
@@ -193,12 +179,7 @@ export function useMotoclubContent() {
         return;
       }
 
-      if (!enabled) {
-        return;
-      }
     } catch {
-      cloudinaryEnabledRef.current = false;
-      setCloudinaryEnabled(false);
       if (!hasSupabaseConfig() || !supabase) {
         const localContent = readStoredContent();
         setContent((current) => ({
@@ -295,7 +276,7 @@ export function useMotoclubContent() {
     setFeaturedEventId,
     saveContent,
     getContentVersion: () => contentVersionRef.current,
-    cloudinaryEnabled,
+    mediaUploadsEnabled,
     refreshPhotos,
     refreshSupabaseContent,
     contentSource,

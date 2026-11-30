@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
-import { getSupabaseAdmin, validateAdminCredentials } from "@/lib/supabase-admin";
+import { validateAdminCredentials } from "@/lib/supabase-admin";
+import { getDataAdmin, getMemberData } from "@/lib/data-backend";
 import { parseAdminPhotoAuthorization } from "@/lib/photo-security";
 
 export async function memberContext(request: Request) {
@@ -12,7 +13,10 @@ export async function memberContext(request: Request) {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const { data, error } = await client.auth.getUser(match[1]);
-  return error || !data.user || !data.user.email || data.user.is_anonymous ? null : { user: data.user, client };
+  if (error || !data.user || !data.user.email || data.user.is_anonymous ||
+      (data.user.banned_until && Date.parse(data.user.banned_until) > Date.now())) return null;
+  const database = getMemberData(match[1], client);
+  return database ? { user: data.user, client: database } : null;
 }
 
 export async function garageMemberApproved(context: NonNullable<Awaited<ReturnType<typeof memberContext>>>) {
@@ -24,5 +28,5 @@ export async function garageMemberApproved(context: NonNullable<Awaited<ReturnTy
 export function garageAdminContext(request: Request) {
   const credentials = parseAdminPhotoAuthorization(request.headers.get("authorization"));
   if (!credentials || !validateAdminCredentials(credentials.username, credentials.password)) return null;
-  return getSupabaseAdmin();
+  return getDataAdmin();
 }

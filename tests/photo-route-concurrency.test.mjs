@@ -18,6 +18,7 @@ test("DELETE con versión antigua no actualiza Supabase ni borra en Cloudinary",
   const currentVersion = "2026-10-22T12:35:55.716Z";
 
   const dependencies = {
+    "@/lib/media-storage": { getMediaConfig: () => null, isLocalMediaUrlForKey: () => false },
     "next/server": { NextResponse: { json: (body, options) => Response.json(body, options) } },
     "@/lib/cloudinary": {
       getCloudinaryConfig: () => ({
@@ -57,6 +58,7 @@ test("DELETE con versión antigua no actualiza Supabase ni borra en Cloudinary",
   };
 
   runInNewContext(compiled, {
+    process: { env: { CLOUDINARY_CLOUD_NAME: "club", CLOUDINARY_FOLDER: "motoclubjujuy/gallery" } },
     module: sandboxModule,
     exports: sandboxModule.exports,
     require: (name) => {

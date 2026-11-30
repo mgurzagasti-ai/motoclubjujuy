@@ -1,10 +1,5 @@
 import { NextResponse } from "next/server";
-import {
-  buildCloudinaryBasicAuth,
-  buildCloudinarySignature,
-  escapeCloudinaryContextValue,
-  getCloudinaryConfig,
-} from "@/lib/cloudinary";
+import { getMediaConfig, isLocalMediaUrlForKey, storeMediaPhoto } from "@/lib/media-storage";
 import {
   MAX_PHOTO_BYTES,
   parseAdminPhotoAuthorization,
@@ -12,31 +7,10 @@ import {
   validatePhotoFile,
 } from "@/lib/photo-security";
 import type { MotoPhoto } from "@/lib/site-data";
-import { getSupabaseAdmin, validateAdminCredentials } from "@/lib/supabase-admin";
+import { validateAdminCredentials } from "@/lib/supabase-admin";
+import { getDataAdmin } from "@/lib/data-backend";
 import { readSiteContentState } from "@/lib/site-content-store";
 import { isSiteContentVersionCurrent, nextSiteContentUpdatedAt } from "@/lib/site-content-version";
-
-type CloudinaryResource = {
-  public_id?: string;
-  secure_url?: string;
-  display_name?: string;
-  context?: {
-    custom?: Record<string, string>;
-  };
-};
-
-function toMotoPhoto(resource: CloudinaryResource): MotoPhoto | null {
-  if (!resource.secure_url) {
-    return null;
-  }
-
-  return {
-    url: resource.secure_url,
-    titulo: resource.display_name || "Nueva imagen",
-    descripcion: resource.context?.custom?.description || "",
-    publicId: resource.public_id,
-  };
-}
 
 function adminAuthError(request: Request) {
   const credentials = parseAdminPhotoAuthorization(request.headers.get("authorization"));
@@ -48,62 +22,16 @@ function adminAuthError(request: Request) {
 }
 
 export async function GET() {
-  const config = getCloudinaryConfig();
-
-  if (!config) {
-    return NextResponse.json({ enabled: false, photos: [] });
-  }
-
-  const apiUrl = new URL(`https://api.cloudinary.com/v1_1/${config.cloudName}/resources/by_asset_folder`);
-  apiUrl.searchParams.set("asset_folder", config.folder);
-  apiUrl.searchParams.set("max_results", "100");
-  apiUrl.searchParams.set("direction", "desc");
-
-  const response = await fetch(apiUrl, {
-    headers: {
-      Authorization: buildCloudinaryBasicAuth(config.apiKey, config.apiSecret),
-    },
-    cache: "no-store",
-  });
-
-  if (!response.ok) {
-    const detail = await response.text();
-    const folderMissing = detail.includes("Folder doesn't exist");
-
-    if (folderMissing) {
-      return NextResponse.json({ enabled: true, photos: [] });
-    }
-
-    return NextResponse.json(
-      {
-        enabled: true,
-        photos: [],
-        error: "No se pudo leer la galerIa de Cloudinary.",
-        detail,
-      },
-      { status: 500 }
-    );
-  }
-
-  const payload = (await response.json()) as { resources?: CloudinaryResource[] };
-  const photos = (payload.resources || []).map(toMotoPhoto).filter((photo): photo is MotoPhoto => Boolean(photo));
-
-  return NextResponse.json({ enabled: true, photos });
+  // Gallery references use DATA_BACKEND; original file URLs remain unchanged.
+  let configured = false;
+  try { configured = Boolean(getMediaConfig()); } catch { /* Uploads fail closed. */ }
+  return NextResponse.json({ enabled: true, provider: "local", configured, photos: [] });
 }
 
 export async function POST(request: Request) {
   const authError = adminAuthError(request);
   if (authError) {
     return authError;
-  }
-
-  const config = getCloudinaryConfig();
-
-  if (!config) {
-    return NextResponse.json(
-      { error: "Cloudinary no estA configurado en el servidor." },
-      { status: 500 }
-    );
   }
 
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("multipart/form-data")) {
@@ -154,73 +82,20 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: fileError }, { status: 400 });
   }
 
-  const timestamp = Math.floor(Date.now() / 1000);
-  const contextEntries = [
-    title ? `title=${escapeCloudinaryContextValue(title)}` : "",
-    description ? `description=${escapeCloudinaryContextValue(description)}` : "",
-  ].filter(Boolean);
-  const context = contextEntries.join("|");
-
-  const signatureParams = {
-    allowed_formats: "jpg,png,webp",
-    context,
-    display_name: title || "Nueva imagen",
-    folder: config.folder,
-    timestamp,
-  };
-
-  const uploadBody = new FormData();
-  uploadBody.set("file", file);
-  uploadBody.set("allowed_formats", "jpg,png,webp");
-  uploadBody.set("folder", config.folder);
-  uploadBody.set("timestamp", String(timestamp));
-  uploadBody.set("api_key", config.apiKey);
-  uploadBody.set("display_name", title || "Nueva imagen");
-
-  if (context) {
-    uploadBody.set("context", context);
+  try {
+    const stored = await storeMediaPhoto(file, { scope: "admin", title, description });
+    const photo: MotoPhoto = { url: stored.url, publicId: stored.storageKey,
+      titulo: title || "Nueva imagen", descripcion: description };
+    return NextResponse.json({ photo });
+  } catch {
+    return NextResponse.json({ error: "No se pudo almacenar la imagen. Revisá la configuración y conexión del servidor de medios." }, { status: 502 });
   }
-
-  uploadBody.set(
-    "signature",
-    buildCloudinarySignature(signatureParams, config.apiSecret)
-  );
-
-  const response = await fetch(
-    `https://api.cloudinary.com/v1_1/${config.cloudName}/image/upload`,
-    {
-      method: "POST",
-      body: uploadBody,
-    }
-  );
-
-  const payload = (await response.json()) as CloudinaryResource & { error?: { message?: string } };
-
-  if (!response.ok) {
-    return NextResponse.json(
-      { error: payload.error?.message || "No se pudo subir la imagen a Cloudinary." },
-      { status: 500 }
-    );
-  }
-
-  const photo = toMotoPhoto(payload);
-
-  return NextResponse.json({ photo });
 }
 
 export async function DELETE(request: Request) {
   const authError = adminAuthError(request);
   if (authError) {
     return authError;
-  }
-
-  const config = getCloudinaryConfig();
-
-  if (!config) {
-    return NextResponse.json(
-      { error: "Cloudinary no estA configurado en el servidor." },
-      { status: 500 }
-    );
   }
 
   let payload: { publicId?: unknown; expectedUpdatedAt?: unknown };
@@ -236,8 +111,10 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Identificador de imagen inválido." }, { status: 400 });
   }
 
-  const folder = config.folder.replace(/^\/+|\/+$/g, "");
-  if (!folder || !publicId.startsWith(`${folder}/`)) {
+  const local = publicId.startsWith("local/");
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME || "";
+  const folder = (process.env.CLOUDINARY_FOLDER || "motoclubjujuy/gallery").replace(/^\/+|\/+$/g, "");
+  if (!local && (!cloudName || !folder || !publicId.startsWith(`${folder}/`))) {
     return NextResponse.json(
       { error: "La imagen no pertenece a la carpeta administrada por este sitio." },
       { status: 403 }
@@ -267,7 +144,8 @@ export async function DELETE(request: Request) {
     );
   }
 
-  const deletion = planPhotoDeletion(current.state.content, current.state.settings, publicId, config.cloudName);
+  const deletion = planPhotoDeletion(current.state.content, current.state.settings, publicId, cloudName,
+    local ? (url) => isLocalMediaUrlForKey(url, publicId) : undefined);
   if (!deletion.ok) {
     return NextResponse.json(
       {
@@ -275,14 +153,14 @@ export async function DELETE(request: Request) {
           deletion.reason === "in-use"
             ? "La imagen también se usa en otra sección. Quitá esa referencia antes de borrarla."
             : deletion.reason === "not-owned"
-              ? "La imagen registrada no coincide con una imagen de este sitio en Cloudinary."
+              ? "La imagen registrada no coincide con un archivo administrado por este sitio."
             : "Imagen no encontrada en la galería.",
       },
       { status: deletion.reason === "in-use" ? 409 : deletion.reason === "not-owned" ? 403 : 404 }
     );
   }
 
-  const admin = getSupabaseAdmin();
+  const admin = getDataAdmin();
   if (!admin) {
     return NextResponse.json({ error: "Supabase no está configurado." }, { status: 500 });
   }
@@ -304,7 +182,7 @@ export async function DELETE(request: Request) {
 
   if (error) {
     return NextResponse.json(
-      { error: "No se pudo quitar la imagen de Supabase. El archivo sigue intacto." },
+      { error: "No se pudo quitar la referencia de la imagen. El archivo sigue intacto." },
       { status: 500 }
     );
   }
@@ -316,42 +194,10 @@ export async function DELETE(request: Request) {
     );
   }
 
-  const timestamp = Math.floor(Date.now() / 1000);
-  const destroyBody = new URLSearchParams();
-  destroyBody.set("public_id", publicId);
-  destroyBody.set("timestamp", String(timestamp));
-  destroyBody.set("api_key", config.apiKey);
-  destroyBody.set(
-    "signature",
-    buildCloudinarySignature({ public_id: publicId, timestamp }, config.apiSecret)
-  );
-
-  let cleanupPending = false;
-  try {
-    const response = await fetch(
-      `https://api.cloudinary.com/v1_1/${config.cloudName}/image/destroy`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        body: destroyBody.toString(),
-      }
-    );
-    const destroyResponse = (await response.json()) as { result?: string };
-    cleanupPending =
-      !response.ok || !["ok", "not found", "not_found"].includes(destroyResponse.result || "");
-  } catch {
-    cleanupPending = true;
-  }
-
+  // Remove the gallery reference only. Retain originals during the migration,
+  // including files that may still be referenced by Garage or other sections.
   return NextResponse.json({
-    ok: true,
-    photos: deletion.photos,
-    updatedAt: data.updated_at,
-    cleanupPending,
-    warning: cleanupPending
-      ? "La imagen se quitó del sitio, pero falta eliminar el archivo de Cloudinary."
-      : undefined,
+    ok: true, photos: deletion.photos, updatedAt: data.updated_at, cleanupPending: false,
+    warning: "Se quitó la referencia de la galería; el archivo original se conserva.",
   });
 }

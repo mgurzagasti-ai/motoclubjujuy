@@ -1,0 +1,35 @@
+# Plantilla futura: reemplazar el dominio antes de ejecutar Caddy.
+# DNS al IP público y puertos 80/443 hacia esta PC. No hay VPS ni túnel contratado.
+media.example.com {
+    # No activar hasta habilitar y verificar el endpoint público de Windows.
+    @data {
+        method POST
+        path /v1/data
+    }
+    handle @data {
+        request_body {
+            max_size 2097152
+        }
+        reverse_proxy 127.0.0.1:4310
+    }
+    @media {
+        method GET HEAD
+        path /media/* /health
+    }
+    handle @media {
+        reverse_proxy 127.0.0.1:4310
+    }
+    @uploads {
+        method POST
+        path /v1/uploads
+    }
+    handle @uploads {
+        request_body {
+            max_size 4194304
+        }
+        reverse_proxy 127.0.0.1:4310
+    }
+    handle {
+        respond "Not found" 404
+    }
+}

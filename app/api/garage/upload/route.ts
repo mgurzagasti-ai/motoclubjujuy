@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { garageMemberApproved, memberContext } from "@/lib/garage-auth";
-import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { MAX_PHOTO_BYTES, validatePhotoFile } from "@/lib/photo-security";
 import { GARAGE_MAX_UPLOADS_PER_HOUR } from "@/lib/garage";
 import { storeGaragePhoto } from "@/lib/garage-storage";
+import { dataBackend, getDataAdmin } from "@/lib/data-backend";
 
 export async function POST(request: Request) {
   const context = await memberContext(request);
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Seleccioná una foto." }, { status: 400 });
   const fileError = await validatePhotoFile(file);
   if (fileError) return NextResponse.json({ error: fileError }, { status: 400 });
-  const admin = getSupabaseAdmin();
+  const admin = dataBackend() === "postgres" ? context.client : getDataAdmin();
   if (!admin) return NextResponse.json({ error: "Supabase no está configurado." }, { status: 503 });
   const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
   const { count, error: countError } = await admin.from("garage_uploads")
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   if (countError) return NextResponse.json({ error: "No se pudo comprobar el límite de fotos." }, { status: 500 });
   if ((count || 0) >= GARAGE_MAX_UPLOADS_PER_HOUR)
     return NextResponse.json({ error: "Alcanzaste el límite de fotos por hora." }, { status: 429 });
-  // Reservar cupo antes de llamar a Cloudinary; el trigger SQL serializa cargas concurrentes.
+  // Reservar cupo antes de almacenar; el trigger SQL serializa cargas concurrentes.
   const reservationKey = randomUUID();
   const { data: reservation, error: reservationError } = await admin.from("garage_uploads")
     .insert({ owner_id: context.user.id, url: `https://garage-upload.invalid/${reservationKey}`,

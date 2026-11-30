@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { garageAdminContext } from "@/lib/garage-auth";
+import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const pageSize = 25;
@@ -14,7 +15,9 @@ export async function GET(request: Request) {
     .order("requested_at", { ascending: false }).range((page - 1) * pageSize, page * pageSize - 1);
   if (error) return NextResponse.json({ error: "No se pudieron cargar las solicitudes." }, { status: 500 });
   const members = await Promise.all((data || []).map(async (entry) => {
-    const { data: authData, error: authError } = await admin.auth.admin.getUserById(entry.user_id);
+    const auth = getSupabaseAdmin();
+    if (!auth) return { ...entry, email: null, emailConfirmed: false };
+    const { data: authData, error: authError } = await auth.auth.admin.getUserById(entry.user_id);
     return { ...entry, email: authError ? null : authData?.user?.email || null,
       emailConfirmed: Boolean(authData?.user?.email_confirmed_at) };
   }));
@@ -33,7 +36,9 @@ export async function PATCH(request: Request) {
       Number.isFinite(Date.parse(body.expectedReviewedAt)))))
     return NextResponse.json({ error: "Falta la versión actual de la solicitud." }, { status: 400 });
   if (body.status === "approved") {
-    const { data: authData, error: authError } = await admin.auth.admin.getUserById(body.userId);
+    const auth = getSupabaseAdmin();
+    if (!auth) return NextResponse.json({ error: "Supabase Auth no está configurado." }, { status: 503 });
+    const { data: authData, error: authError } = await auth.auth.admin.getUserById(body.userId);
     if (authError || !authData?.user?.email || authData.user.is_anonymous || !authData.user.email_confirmed_at)
       return NextResponse.json({ error: "La cuenta debe tener un correo confirmado antes de autorizarla." }, { status: 400 });
   }

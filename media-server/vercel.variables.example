@@ -1,0 +1,18 @@
+# Configuracion Production autorizada para el corte al servidor Windows.
+# Variables de servidor: nunca poner los secretos en NEXT_PUBLIC_*.
+DATA_BACKEND=postgres
+DATA_API_URL=https://media.motoclubjujuy.com.ar
+DATA_API_SECRET=CONFIGURAR_EL_SECRETO_EXISTENTE_DESDE_ALMACENAMIENTO_PROTEGIDO
+MEDIA_SERVER_URL=https://media.motoclubjujuy.com.ar
+MEDIA_PUBLIC_URL=https://media.motoclubjujuy.com.ar
+MEDIA_SERVER_SECRET=CONFIGURAR_LA_CLAVE_EXISTENTE_SIN_ROTARLA
+MEDIA_ALLOWED_ORIGINS=https://motoclubjujuy.com.ar
+# Se habilitan despues de validar la conexion firmada de PostgreSQL.
+MEDIA_UPLOADS_ENABLED=true
+MEDIA_VIDEOS_ENABLED=true
+# Conservar NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY y
+# SUPABASE_SERVICE_ROLE_KEY existentes: se usan para Auth. No exportar credenciales PG.
+# Las tres ya existen en Vercel como Sensitive; no volver a crearlas ni reemplazarlas.
+# Windows ya tiene sus valores originales en almacenamiento cifrado.
+# ADMIN_USERNAME / ADMIN_PASSWORD y tokens de integracion existentes no se cambian.
+# Cloudinary conserva sus URLs y configuracion anteriores.

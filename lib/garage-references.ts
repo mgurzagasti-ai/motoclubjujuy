@@ -1,7 +1,8 @@
-import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { dataBackend, getDataAdmin } from "@/lib/data-backend";
+import type { DataClient } from "../data-server/query-client.mjs";
 
-export async function validateGarageReferences(ownerId: string, category: string, images: string[]) {
-  const admin = getSupabaseAdmin();
+export async function validateGarageReferences(ownerId: string, category: string, images: string[], database?: DataClient) {
+  const admin = dataBackend() === "postgres" ? database : getDataAdmin();
   if (!admin) return "Supabase no está configurado.";
   const { data: categoryRow, error: categoryError } = await admin.from("garage_categories")
     .select("slug").eq("slug", category).eq("active", true).maybeSingle();

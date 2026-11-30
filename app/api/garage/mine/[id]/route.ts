@@ -21,7 +21,7 @@ export async function PUT(request: Request, { params }: Params) {
     return NextResponse.json({ error: "Falta la versión actual del anuncio." }, { status: 400 });
   const valid = validateGarageDraft(body);
   if (!valid.ok) return NextResponse.json({ error: valid.error }, { status: 400 });
-  const referenceError = await validateGarageReferences(context.user.id, valid.draft.category_slug, valid.draft.images);
+  const referenceError = await validateGarageReferences(context.user.id, valid.draft.category_slug, valid.draft.images, context.client);
   if (referenceError) return NextResponse.json({ error: referenceError }, { status: 400 });
   const { data, error } = await context.client.from("garage_listings")
     .update({ ...valid.draft, status: "pending" }).eq("id", id).eq("owner_id", context.user.id)

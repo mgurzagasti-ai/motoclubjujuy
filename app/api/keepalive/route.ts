@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { dataBackend, getDataPublic } from "@/lib/data-backend";
 
 export async function GET(request: Request) {
   const expectedToken = process.env.KEEPALIVE_TOKEN;
@@ -12,7 +12,7 @@ export async function GET(request: Request) {
     }
   }
 
-  const admin = getSupabaseAdmin();
+  const admin = getDataPublic();
 
   if (!admin) {
     return NextResponse.json(
@@ -46,7 +46,7 @@ export async function GET(request: Request) {
   return NextResponse.json(
     {
       ok: true,
-      source: "supabase",
+      source: dataBackend(),
       slug: data.slug,
       updatedAt: data.updated_at,
       checkedAt: new Date().toISOString(),

@@ -22,7 +22,7 @@ export async function POST(request: Request) {
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Solicitud inválida." }, { status: 400 }); }
   const valid = validateGarageDraft(body);
   if (!valid.ok) return NextResponse.json({ error: valid.error }, { status: 400 });
-  const referenceError = await validateGarageReferences(context.user.id, valid.draft.category_slug, valid.draft.images);
+  const referenceError = await validateGarageReferences(context.user.id, valid.draft.category_slug, valid.draft.images, context.client);
   if (referenceError) return NextResponse.json({ error: referenceError }, { status: 400 });
   const { data, error } = await context.client.from("garage_listings")
     .insert({ ...valid.draft, owner_id: context.user.id, status: "pending" })

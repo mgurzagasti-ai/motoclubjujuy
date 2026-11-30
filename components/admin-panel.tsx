@@ -22,6 +22,7 @@ import { useMotoclubContent } from "@/lib/use-motoclub-content";
 import type { SiteSettings } from "@/lib/site-settings";
 import type { AdminSection } from "@/lib/admin-section-save";
 import { AdminGarage } from "@/components/admin-garage";
+import { AdminVideos } from "@/components/admin-videos";
 
 type TextSetting = Exclude<keyof SiteSettings, "contactItems" | "socialItems" | "garageNavVisible">;
 const settingFields: { key: TextSetting; label: string }[] = [
@@ -122,7 +123,7 @@ function createBlankDay(): EventDay {
 }
 
 export function AdminPanel() {
-  const { content, featuredEventId, setFeaturedEventId, saveContent, getContentVersion, cloudinaryEnabled, refreshSupabaseContent, contentSource } =
+  const { content, featuredEventId, setFeaturedEventId, saveContent, getContentVersion, mediaUploadsEnabled, refreshSupabaseContent, contentSource } =
     useMotoclubContent();
   const [settingsDraft, setSettingsDraft] = useState<SiteSettings>({});
   const setSetting = (key: keyof SiteSettings, value: string) =>
@@ -130,7 +131,7 @@ export function AdminPanel() {
   const handleSettingImageFile = async (key: "logoUrl" | "aboutImageUrl" | "heroImage" | "lodgingImageUrl", file?: File) => {
     if (!file) return;
     try {
-      if (cloudinaryEnabled) {
+      if (mediaUploadsEnabled) {
         const body = new FormData();
         body.set("title", key);
         body.set("file", file);
@@ -336,7 +337,7 @@ export function AdminPanel() {
         throw new Error(payload.error || "No se pudo iniciar sesion.");
       }
 
-      const loaded = await refreshSupabaseContent();
+      const loaded = await refreshSupabaseContent({ headers: photoAuthHeaders() });
       if (!loaded) {
         throw new Error("No se pudo cargar el contenido actualizado de Supabase. Intentá ingresar nuevamente.");
       }
@@ -422,7 +423,7 @@ export function AdminPanel() {
       setIsUploadingNewsImage(true);
       let imageUrl = "";
 
-      if (cloudinaryEnabled) {
+      if (mediaUploadsEnabled) {
         const body = new FormData();
         body.set("title", (selectedNews.title.trim() || file.name.replace(/\.[^.]+$/, "")).slice(0, 120));
         body.set("description", selectedNews.description.trim().slice(0, 500));
@@ -449,7 +450,7 @@ export function AdminPanel() {
 
         if (imageUrl.length > 1_500_000) {
           throw new Error(
-            "La imagen sigue siendo muy pesada para guardar en Supabase. Usa una mas liviana o configura Cloudinary."
+            "La imagen sigue siendo muy pesada para guardar en Supabase. Usá una más liviana o configurá el servidor de imágenes."
           );
         }
       }
@@ -559,7 +560,7 @@ export function AdminPanel() {
       return;
     }
 
-    if (cloudinaryEnabled) {
+    if (mediaUploadsEnabled) {
       if (!selectedFile) {
         setFotoError("Por seguridad, descargá la imagen y subí el archivo desde tu equipo.");
         return;
@@ -591,7 +592,7 @@ export function AdminPanel() {
             ? [...content.fotos, payload.photo]
             : content.fotos.map((foto, index) => index === editingPhotoIndex ? { ...payload.photo!, published: foto.published } : foto));
         resetPhotoForm();
-        flashMessage(setFotoGuardada, "Imagen subida a Cloudinary y guardada en Supabase.");
+        flashMessage(setFotoGuardada, "Imagen subida al servidor de imágenes y guardada en Supabase.");
       } catch (error) {
         setFotoError(error instanceof Error ? error.message : "No se pudo subir la imagen.");
       } finally {
@@ -633,7 +634,7 @@ export function AdminPanel() {
       return;
     }
 
-    if (cloudinaryEnabled && foto.publicId) {
+    if (mediaUploadsEnabled && foto.publicId) {
       try {
         const response = await fetch("/api/photos", {
           method: "DELETE",
@@ -931,6 +932,7 @@ export function AdminPanel() {
   return (
     <div className="admin-layout">
       <AdminGarage username={user} password={pass} />
+      <AdminVideos username={user} password={pass} />
       {saveConflict ? (
         <div className="error" role="alert">
           {saveConflict} Tus cambios permanecen en este formulario; copialos antes de recargar.
@@ -959,7 +961,7 @@ export function AdminPanel() {
           Estado de <span>integracion</span>
         </h2>
         <p className="small">
-          Contenido publico actual: {contentSource === "supabase" ? "Supabase" : "Almacenamiento local"}
+          Contenido actual: {contentSource === "server" ? "Servidor" : "Caché local"}
         </p>
         <p className="small">
           Los cambios del admin ahora intentan guardarse en Supabase usando una ruta segura del
@@ -1768,7 +1770,7 @@ export function AdminPanel() {
           >
             Subir desde tu compu
           </button>
-          {!cloudinaryEnabled ? (
+          {!mediaUploadsEnabled ? (
             <button type="button" className="ghost-btn" onClick={handleOpenWebSearch}>
               Buscar en la web
             </button>
@@ -1786,7 +1788,7 @@ export function AdminPanel() {
           onChange={handleLocalFileChange}
         />
 
-        {!cloudinaryEnabled ? (
+        {!mediaUploadsEnabled ? (
           <div className="admin-picker-block">
             <strong className="admin-picker-title">Imagenes internas del sitio</strong>
             <div className="admin-internal-grid">
@@ -1806,18 +1808,18 @@ export function AdminPanel() {
         ) : null}
 
         <label htmlFor="nueva-foto-url">
-          {cloudinaryEnabled && editingPhotoIndex === null ? "Archivo seleccionado" : "URL, ruta interna o imagen subida"}
+          {mediaUploadsEnabled && editingPhotoIndex === null ? "Archivo seleccionado" : "URL, ruta interna o imagen subida"}
         </label>
         <input
           id="nueva-foto-url"
           type="text"
           placeholder={
-            cloudinaryEnabled
+            mediaUploadsEnabled
               ? "Seleccioná un archivo JPG, PNG o WebP de hasta 4 MB"
               : "/assets/nueva-imagen.jpg, https://... o archivo local"
           }
           value={fotoUrl}
-          readOnly={cloudinaryEnabled && editingPhotoIndex === null}
+          readOnly={mediaUploadsEnabled && editingPhotoIndex === null}
           onChange={(event) => {
             if (photoPreviewUrlRef.current) {
               URL.revokeObjectURL(photoPreviewUrlRef.current);
@@ -1857,7 +1859,7 @@ export function AdminPanel() {
         ) : null}
 
         <button type="button" onClick={handleAgregarFotoActual} disabled={isUploadingPhoto}>
-          {isUploadingPhoto ? "Subiendo imagen..." : editingPhotoIndex !== null ? "Guardar fotografía" : cloudinaryEnabled ? "Subir a Cloudinary" : "Agregar imagen"}
+          {isUploadingPhoto ? "Subiendo imagen..." : editingPhotoIndex !== null ? "Guardar fotografía" : mediaUploadsEnabled ? "Subir imagen" : "Agregar imagen"}
         </button>
 
         <div className="error">{fotoError}</div>

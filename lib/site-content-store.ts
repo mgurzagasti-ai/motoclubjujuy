@@ -1,4 +1,4 @@
-import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { getDataAdmin } from "@/lib/data-backend";
 import { normalizeContent, type MotoclubContent } from "@/lib/site-data";
 import { nextSiteContentUpdatedAt } from "@/lib/site-content-version";
 import type { SiteSettings } from "@/lib/site-settings";
@@ -80,13 +80,13 @@ export async function readSiteContentState(): Promise<
   | { ok: true; state: SiteContentState }
   | { ok: false; status: number; error: string; detail?: string }
 > {
-  const admin = getSupabaseAdmin();
+  const admin = getDataAdmin();
 
   if (!admin) {
     return {
       ok: false,
       status: 500,
-      error: "Falta configurar SUPABASE_SERVICE_ROLE_KEY en el servidor.",
+      error: "Falta configurar el backend de datos del servidor.",
     };
   }
 
@@ -113,7 +113,7 @@ export async function readSiteContentState(): Promise<
     return {
       ok: false,
       status: 500,
-      error: "No se pudo consultar el contenido en Supabase.",
+      error: "No se pudo consultar el contenido en el servidor de datos.",
       detail: error.message,
     };
   }
@@ -122,13 +122,13 @@ export async function readSiteContentState(): Promise<
 }
 
 export async function writeSiteContentState(state: SiteContentState) {
-  const admin = getSupabaseAdmin();
+  const admin = getDataAdmin();
 
   if (!admin) {
     return {
       ok: false as const,
       status: 500,
-      error: "Falta configurar SUPABASE_SERVICE_ROLE_KEY en el servidor.",
+      error: "Falta configurar el backend de datos del servidor.",
     };
   }
 
@@ -187,7 +187,7 @@ export async function writeSiteContentState(state: SiteContentState) {
     return {
       ok: false as const,
       status: 500,
-      error: "No se pudo guardar el contenido en Supabase.",
+      error: "No se pudo guardar el contenido en el servidor de datos.",
       detail: error.message,
     };
   }
@@ -208,9 +208,9 @@ export async function writeSiteContentState(state: SiteContentState) {
 }
 
 export async function writeSiteContentChanges(changes: SiteContentChanges, updatedAt?: string) {
-  const admin = getSupabaseAdmin();
+  const admin = getDataAdmin();
   if (!admin) {
-    return { ok: false as const, status: 500, error: "Supabase no está configurado." };
+    return { ok: false as const, status: 500, error: "El backend de datos no está configurado." };
   }
   if (!updatedAt) {
     return { ok: false as const, status: 409, error: "No se pudo comprobar la versión del contenido. Recargá ADMIN." };
@@ -227,7 +227,7 @@ export async function writeSiteContentChanges(changes: SiteContentChanges, updat
     return {
       ok: false as const,
       status: 500,
-      error: "No se pudo guardar la sección en Supabase.",
+      error: "No se pudo guardar la sección en el servidor de datos.",
       detail: error.message,
     };
   }

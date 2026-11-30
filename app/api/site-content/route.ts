@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { createApiAuthError, isApiTokenValid } from "@/lib/api-auth";
 import { mergeApiSiteContent, toApiSiteContent } from "@/lib/motoclub-api";
 import { normalizeContent } from "@/lib/site-data";
-import { getSupabaseAdmin, validateAdminCredentials } from "@/lib/supabase-admin";
+import { validateAdminCredentials } from "@/lib/supabase-admin";
+import { getDataAdmin } from "@/lib/data-backend";
 import { readSiteContentState, writeSiteContentChanges, writeSiteContentState } from "@/lib/site-content-store";
 import { prepareAdminSectionChanges } from "@/lib/admin-section-save";
 import { isSiteContentVersionCurrent } from "@/lib/site-content-version";
@@ -115,8 +116,8 @@ export async function PUT(request: Request) {
     if (payload.content !== undefined) {
       return NextResponse.json({ error: "Guardá una sección por solicitud." }, { status: 400 });
     }
-    if (!getSupabaseAdmin()) {
-      return NextResponse.json({ error: "Falta configurar SUPABASE_SERVICE_ROLE_KEY en el servidor." }, { status: 500 });
+    if (!getDataAdmin()) {
+      return NextResponse.json({ error: "Falta configurar el backend de datos del servidor." }, { status: 500 });
     }
     if (!validateAdminCredentials(payload.username, payload.password)) {
       return NextResponse.json({ error: "No autorizado." }, { status: 401 });
@@ -153,11 +154,11 @@ export async function PUT(request: Request) {
   }
 
   if (payload.content !== undefined) {
-    const admin = getSupabaseAdmin();
+    const admin = getDataAdmin();
 
     if (!admin) {
       return NextResponse.json(
-        { error: "Falta configurar SUPABASE_SERVICE_ROLE_KEY en el servidor." },
+        { error: "Falta configurar el backend de datos del servidor." },
         { status: 500 }
       );
     }

@@ -11,6 +11,20 @@
   --shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
 }
 
+.videos-page { padding-top: 3rem; min-height: 60vh; }
+.videos-section { padding: 3rem 0; }
+.video-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 1.5rem; margin: 1.5rem 0; }
+.club-video { display: block; width: 100%; max-height: 65vh; aspect-ratio: 16 / 9; object-fit: contain; background: #000; border-radius: .75rem; }
+.video-public-card, .video-admin-card { min-width: 0; border: 1px solid var(--line); border-radius: 1rem; background: var(--panel); overflow: hidden; }
+.video-card-copy, .video-admin-card { padding: 1rem; }
+.video-card-copy p, .video-admin-card p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.video-admin-list { display: grid; gap: 1rem; margin-top: 1.5rem; }
+.video-admin-card .club-video { max-width: 600px; margin: 1rem 0; }
+.video-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
+.video-form-fields { border: 0; min-width: 0; }
+.video-upload-progress { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; margin: 1rem 0; }
+.video-upload-progress progress { accent-color: var(--gold); width: min(100%, 24rem); }
+
 * {
   box-sizing: border-box;
   margin: 0;
