@@ -21,6 +21,7 @@ import {
 import { useMotoclubContent } from "@/lib/use-motoclub-content";
 import type { SiteSettings } from "@/lib/site-settings";
 import type { AdminSection } from "@/lib/admin-section-save";
+import { validatePhotoFile } from "@/lib/photo-security";
 import { AdminGarage } from "@/components/admin-garage";
 import { AdminVideos } from "@/components/admin-videos";
 
@@ -415,12 +416,16 @@ export function AdminPanel() {
   const handleNewsLocalFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
 
-    if (!file || !selectedNews) {
+    if (!file || !selectedNews || isUploadingNewsImage || isSavingNews) {
       return;
     }
 
     try {
       setIsUploadingNewsImage(true);
+      setNewsError("");
+      setNovedadGuardada("");
+      const fileError = await validatePhotoFile(file);
+      if (fileError) throw new Error(fileError);
       let imageUrl = "";
 
       if (mediaUploadsEnabled) {
@@ -866,7 +871,7 @@ export function AdminPanel() {
   };
 
   const saveNews = async (items: NewsItem[]) => {
-    if (isSavingNews) return;
+    if (isSavingNews || isUploadingNewsImage) return;
     setIsSavingNews(true);
     setNovedadGuardada("");
     try {
@@ -1600,21 +1605,21 @@ export function AdminPanel() {
             Gestionar <span>novedades</span>
           </h2>
           <div className="admin-photo-actions">
-            <button type="button" className="ghost-btn" onClick={handleAddNews} disabled={isSavingNews}>
+            <button type="button" className="ghost-btn" onClick={handleAddNews} disabled={isSavingNews || isUploadingNewsImage}>
               Crear novedad
             </button>
             <button
               type="button"
               className="danger-btn"
               onClick={handleRemoveSelectedNews}
-              disabled={!selectedNews || isSavingNews}
+              disabled={!selectedNews || isSavingNews || isUploadingNewsImage}
             >
               Eliminar novedad
             </button>
           </div>
         </div>
         <p className="admin-helper-text">
-          Carga una novedad de forma simple: crear, subir foto, escribir la descripcion y guardar.
+          Creá una novedad, seleccioná una imagen de tu dispositivo, escribí la descripción y guardá.
           Elegí si se publica o queda oculta antes de guardar.
         </p>
 
@@ -1623,7 +1628,7 @@ export function AdminPanel() {
             <div className="admin-preview-card">
               <div className="admin-preview-head">
                 <strong className="admin-picker-title">Novedades cargadas</strong>
-                <button type="button" onClick={handleSaveNews} disabled={isSavingNews}>
+                <button type="button" onClick={handleSaveNews} disabled={isSavingNews || isUploadingNewsImage}>
                   Guardar novedades
                 </button>
               </div>
@@ -1661,25 +1666,6 @@ export function AdminPanel() {
               </div>
             </div>
 
-            <div className="admin-photo-actions">
-              <button
-                type="button"
-                className="ghost-btn"
-                onClick={() => newsFileInputRef.current?.click()}
-                disabled={isUploadingNewsImage}
-              >
-                {isUploadingNewsImage ? "Subiendo imagen..." : "Subir foto de la novedad"}
-              </button>
-            </div>
-
-            <input
-              ref={newsFileInputRef}
-              type="file"
-          accept="image/jpeg,image/png,image/webp"
-              className="sr-only-input"
-              onChange={handleNewsLocalFileChange}
-            />
-
             <div className="admin-form-grid">
               <div>
                 <label htmlFor="news-title">Título</label>
@@ -1689,15 +1675,36 @@ export function AdminPanel() {
                 <label htmlFor="news-tag">Etiqueta</label>
                 <input id="news-tag" value={selectedNews.tag} onChange={(event) => updateSelectedNewsField("tag", event.target.value)} />
               </div>
-              <div>
-                <label htmlFor="news-image-url">URL de imagen</label>
-                <input id="news-image-url" value={selectedNews.imageUrl} onChange={(event) => updateSelectedNewsField("imageUrl", event.target.value)} />
-              </div>
+            </div>
+
+            <div>
+              <label htmlFor="news-image-file">Seleccionar imagen de la novedad</label>
+              <input
+                key={selectedNews.id}
+                id="news-image-file"
+                ref={newsFileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                aria-describedby="news-image-help news-image-status"
+                disabled={isUploadingNewsImage || isSavingNews}
+                onChange={handleNewsLocalFileChange}
+              />
+              <p id="news-image-help" className="admin-helper-text">
+                Elegí una imagen de tu computadora o celular. JPG, PNG o WebP, hasta 4 MB.
+                Para reemplazar la imagen actual, seleccioná otro archivo.
+              </p>
+              <p id="news-image-status" className="small" role="status">
+                {isUploadingNewsImage
+                  ? "Subiendo imagen..."
+                  : selectedNews.imageUrl
+                    ? "Imagen cargada. Guardá las novedades para aplicar los cambios."
+                    : "Todavía no seleccionaste una imagen."}
+              </p>
             </div>
 
             {selectedNews.imageUrl ? (
               <div className="admin-preview-card">
-                <strong className="admin-picker-title">Vista previa de la foto subida</strong>
+                <strong className="admin-picker-title">Vista previa de la imagen</strong>
                 <div className="admin-preview-frame">
                   <img
                     src={selectedNews.imageUrl}
@@ -1729,7 +1736,7 @@ export function AdminPanel() {
                   <option value="published">Publicada</option>
                   <option value="hidden">Oculta</option>
                 </select>
-                <button type="button" className="ghost-btn" onClick={handleToggleSelectedNews} disabled={isSavingNews}>
+                <button type="button" className="ghost-btn" onClick={handleToggleSelectedNews} disabled={isSavingNews || isUploadingNewsImage}>
                   {selectedNews.published === false ? "Publicar novedad" : "Ocultar novedad"}
                 </button>
               </div>
@@ -1743,14 +1750,14 @@ export function AdminPanel() {
               onChange={(event) => updateSelectedNewsField("description", event.target.value)}
             />
 
-            <button type="button" onClick={handleSaveNews} disabled={isSavingNews}>
+            <button type="button" onClick={handleSaveNews} disabled={isSavingNews || isUploadingNewsImage}>
               Guardar novedades
             </button>
           </div>
         ) : (
           <div className="admin-event-form">
             <p className="small">No hay novedades cargadas.</p>
-            <button type="button" onClick={handleSaveNews} disabled={isSavingNews}>Guardar novedades</button>
+            <button type="button" onClick={handleSaveNews} disabled={isSavingNews || isUploadingNewsImage}>Guardar novedades</button>
           </div>
         )}
         <div className="success" role="status">{novedadGuardada}</div>
